@@ -8,16 +8,20 @@ import '../../dashboard/data/sample_bookings.dart';
 import '../../dashboard/domain/booking.dart';
 import '../../dashboard/presentation/widgets/empty_state.dart';
 import '../domain/booking_list_order.dart';
+import '../domain/booking_search.dart';
 import 'booking_details_screen.dart';
 import 'booking_form_screen.dart';
 import 'widgets/booking_card.dart';
 
 /// Lists every booking with its client, event date, total amount and payment
-/// status.
+/// status, with live search by client, event name or booking id.
 class BookingsScreen extends StatefulWidget {
   const BookingsScreen({super.key, required this.repository});
 
   final BookingRepository repository;
+
+  static const searchFieldKey = Key('bookings-search-field');
+  static const clearSearchButtonKey = Key('bookings-clear-search');
 
   @override
   State<BookingsScreen> createState() => _BookingsScreenState();
@@ -27,6 +31,23 @@ class _BookingsScreenState extends State<BookingsScreen> {
   List<Booking>? _bookings;
   Object? _error;
   bool _isLoading = true;
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() => _searchQuery = value);
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _searchQuery = '');
+  }
 
   @override
   void initState() {
@@ -158,16 +179,31 @@ class _BookingsScreenState extends State<BookingsScreen> {
     }
 
     return _BookingsContent(
-      bookings: bookings,
+      results: searchBookings(bookings, _searchQuery),
+      searchController: _searchController,
+      searchQuery: _searchQuery,
+      onSearchChanged: _onSearchChanged,
+      onClearSearch: _clearSearch,
       onOpenBooking: _openBookingDetails,
     );
   }
 }
 
 class _BookingsContent extends StatelessWidget {
-  const _BookingsContent({required this.bookings, required this.onOpenBooking});
+  const _BookingsContent({
+    required this.results,
+    required this.searchController,
+    required this.searchQuery,
+    required this.onSearchChanged,
+    required this.onClearSearch,
+    required this.onOpenBooking,
+  });
 
-  final List<Booking> bookings;
+  final List<Booking> results;
+  final TextEditingController searchController;
+  final String searchQuery;
+  final ValueChanged<String> onSearchChanged;
+  final VoidCallback onClearSearch;
   final ValueChanged<Booking> onOpenBooking;
 
   @override
@@ -206,7 +242,7 @@ class _BookingsContent extends StatelessWidget {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      '${bookings.length}',
+                      '${results.length}',
                       style: textStyles.labelMedium?.copyWith(
                         color: colors.onPrimaryContainer,
                         fontWeight: FontWeight.w800,
@@ -223,17 +259,110 @@ class _BookingsContent extends StatelessWidget {
                   height: 1.4,
                 ),
               ),
+              const SizedBox(height: 16),
+              _BookingSearchBar(
+                controller: searchController,
+                query: searchQuery,
+                onChanged: onSearchChanged,
+                onClear: onClearSearch,
+              ),
               const SizedBox(height: 20),
-              for (final booking in bookings)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: BookingCard(
-                    booking: booking,
-                    onTap: () => onOpenBooking(booking),
+              if (results.isEmpty)
+                EmptyState(
+                  compact: true,
+                  icon: Icons.search_off_rounded,
+                  title: 'No bookings found',
+                  message:
+                      'No bookings match "${searchQuery.trim()}". Try a '
+                      'different client name, event name or booking ID.',
+                  action: OutlinedButton.icon(
+                    onPressed: onClearSearch,
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    label: const Text('Clear search'),
                   ),
-                ),
+                )
+              else
+                for (final booking in results)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: BookingCard(
+                      booking: booking,
+                      onTap: () => onOpenBooking(booking),
+                    ),
+                  ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BookingSearchBar extends StatelessWidget {
+  const _BookingSearchBar({
+    required this.controller,
+    required this.query,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  final TextEditingController controller;
+  final String query;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final palette = context.palette;
+    final textStyles = context.textStyles;
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: palette.cardBorder),
+    );
+
+    return TextField(
+      key: BookingsScreen.searchFieldKey,
+      controller: controller,
+      onChanged: onChanged,
+      textInputAction: TextInputAction.search,
+      autocorrect: false,
+      style: textStyles.bodyLarge?.copyWith(color: colors.onSurface),
+      cursorColor: colors.primary,
+      decoration: InputDecoration(
+        hintText: 'Search client, event or booking ID',
+        hintStyle: textStyles.bodyMedium?.copyWith(
+          color: colors.onSurfaceVariant,
+          fontWeight: FontWeight.w500,
+        ),
+        prefixIcon: Icon(
+          Icons.search_rounded,
+          size: 22,
+          color: colors.onSurfaceVariant,
+        ),
+        suffixIcon: query.isEmpty
+            ? null
+            : IconButton(
+                key: BookingsScreen.clearSearchButtonKey,
+                tooltip: 'Clear search',
+                onPressed: onClear,
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 20,
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+        filled: true,
+        fillColor: palette.card,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 15,
+        ),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: colors.primary, width: 1.6),
         ),
       ),
     );

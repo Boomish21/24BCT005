@@ -8,6 +8,7 @@ import '../../../core/widgets/notifyloop_app_bar.dart';
 import '../../dashboard/data/booking_repository.dart';
 import '../../dashboard/domain/booking.dart';
 import '../../dashboard/presentation/widgets/empty_state.dart';
+import 'edit_booking_screen.dart';
 import 'record_payment_screen.dart';
 import 'widgets/payment_status_tag.dart';
 
@@ -22,6 +23,9 @@ class BookingDetailsScreen extends StatefulWidget {
   final BookingRepository repository;
   final String bookingId;
 
+  static const editButtonKey = Key('edit-booking-button');
+  static const deleteButtonKey = Key('delete-booking-button');
+
   @override
   State<BookingDetailsScreen> createState() => _BookingDetailsScreenState();
 }
@@ -30,6 +34,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
   Booking? _booking;
   Object? _error;
   bool _isLoading = true;
+  bool _isDeleting = false;
 
   @override
   void initState() {
@@ -79,11 +84,74 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     await _reload();
   }
 
+  Future<void> _editBooking(Booking booking) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            EditBookingScreen(repository: widget.repository, booking: booking),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    await _reload();
+  }
+
+  Future<void> _deleteBooking(Booking booking) async {
+    final colors = context.colors;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.delete_outline_rounded),
+        title: const Text('Delete booking?'),
+        content: Text(
+          'This permanently removes "${booking.eventTitle}" for '
+          '${booking.customerName}, including its payment history. '
+          'This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.error,
+              foregroundColor: colors.onError,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+
+    setState(() => _isDeleting = true);
+    try {
+      final existing = await widget.repository.fetchBookings();
+      await widget.repository.replaceAll([
+        for (final item in existing)
+          if (item.id != widget.bookingId) item,
+      ]);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isDeleting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Couldn't delete this booking. Please try again."),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final booking = _booking;
     final canRecordPayment =
         !_isLoading &&
+        !_isDeleting &&
         _error == null &&
         booking != null &&
         booking.outstandingAmount > 0;
@@ -127,14 +195,24 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
       );
     }
 
-    return _BookingDetailsContent(booking: booking);
+    return _BookingDetailsContent(
+      booking: booking,
+      onEdit: _isDeleting ? null : () => _editBooking(booking),
+      onDelete: _isDeleting ? null : () => _deleteBooking(booking),
+    );
   }
 }
 
 class _BookingDetailsContent extends StatelessWidget {
-  const _BookingDetailsContent({required this.booking});
+  const _BookingDetailsContent({
+    required this.booking,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   final Booking booking;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -151,13 +229,48 @@ class _BookingDetailsContent extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Booking details',
-                style: textStyles.headlineMedium?.copyWith(
-                  color: colors.onSurface,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.8,
-                ),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  Text(
+                    'Booking details',
+                    style: textStyles.headlineMedium?.copyWith(
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.8,
+                    ),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        key: BookingDetailsScreen.editButtonKey,
+                        onPressed: onEdit,
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Edit booking'),
+                      ),
+                      OutlinedButton.icon(
+                        key: BookingDetailsScreen.deleteButtonKey,
+                        onPressed: onDelete,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: colors.error,
+                          side: BorderSide(
+                            color: colors.error.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 18,
+                        ),
+                        label: const Text('Delete booking'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
               const SizedBox(height: 6),
               Text(

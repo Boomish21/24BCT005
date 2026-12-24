@@ -133,6 +133,38 @@ class Booking {
     );
   }
 
+  /// Returns a copy with editable booking details replaced.
+  ///
+  /// The collected amount, payment history and booking id are preserved.
+  /// Throws if [totalAmount] is less than the amount already paid.
+  Booking updateDetails({
+    required String eventTitle,
+    required String customerName,
+    required String phoneNumber,
+    required DateTime eventDate,
+    required int totalAmount,
+    required DateTime balanceDueDate,
+  }) {
+    if (totalAmount < advanceAmount) {
+      throw ArgumentError.value(
+        totalAmount,
+        'totalAmount',
+        'Total amount cannot be less than the amount already paid',
+      );
+    }
+    return Booking(
+      id: id,
+      eventTitle: eventTitle,
+      customerName: customerName,
+      phoneNumber: phoneNumber,
+      eventDate: eventDate,
+      totalAmount: totalAmount,
+      advanceAmount: advanceAmount,
+      balanceDueDate: balanceDueDate,
+      payments: payments,
+    );
+  }
+
   /// Serializes the booking for local persistence.
   Map<String, dynamic> toJson() => {
     'id': id,

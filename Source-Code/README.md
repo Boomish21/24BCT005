@@ -1,8 +1,9 @@
 # Notifyloop
 
 Notifyloop is a Flutter mobile app for event service providers. This milestone
-delivers the provider dashboard, bookings list, new booking form, payments and
-an event calendar.
+delivers the provider dashboard, bookings list with search, new booking form,
+booking editing and deletion, payments, an event calendar and a balance due
+tracker.
 
 ## What's included
 
@@ -13,8 +14,14 @@ an event calendar.
 - **Bookings** screen listing every booking with the event name, client name,
   event date, total amount and payment status (unpaid, advance paid, paid in
   full). Upcoming events come first, then past events most recent first.
-- **Navigation** between Dashboard, Bookings and Calendar with a Material 3
-  navigation bar; all screens read from the same `BookingRepository`.
+- **Search bookings** from the Bookings screen by client name, event name or
+  booking ID. Results update as you type, matches are case-insensitive, a
+  clear button resets the search, and the existing booking order and navigation
+  to booking details are kept. A "No bookings found" message appears when
+  nothing matches.
+- **Navigation** between Dashboard, Bookings, Calendar and the Due tracker
+  with a Material 3 navigation bar; all screens read from the same
+  `BookingRepository`.
 - **Persistent local storage** using `shared_preferences`, so bookings and
   clear/sample data choices survive closing and reopening the app on Android,
   web and desktop. Sample bookings are seeded only on the very first launch and
@@ -27,11 +34,25 @@ an event calendar.
   list. Record a payment with amount, date and optional notes; overpayments
   are blocked, balances and status update automatically, and payment history
   is persisted with the booking.
+- **Edit booking** from the booking details screen to update the client name,
+  phone number, event name, event date, total amount and balance due date.
+  Existing payments and payment history are kept, and the total cannot be set
+  below the amount already paid. Saving refreshes the Dashboard, Bookings and
+  Calendar.
+- **Delete booking** from the booking details screen with a confirmation
+  dialog. Cancelling leaves the booking untouched; confirming removes it and
+  its payment history from local storage and refreshes the Dashboard, Bookings
+  and Calendar.
 - **Event calendar** showing bookings on their event dates in a monthly grid.
   Move between months, tap a date to see that day's bookings, or tap an event
   to open its booking details. Dates without events show an empty state.
-- **Empty states** when there are no bookings yet, when there are no upcoming
-  events, and when loading fails.
+- **Balance due tracker** grouping outstanding balances into Overdue, Due
+  Today and Due Soon (within the next 7 days). Each row shows the client,
+  event, outstanding amount and balance due date; tap a row to open the
+  existing booking details screen. Paid bookings and balances due later are
+  left out, and the tracker refreshes after edits, payments or deletions.
+- **Empty states** when there are no bookings yet, when a search has no
+  matches, when there are no upcoming events, and when loading fails.
 - **Material 3** styling with a professional blue theme (light and dark),
   teal for received payments and amber for outstanding balances.
 
@@ -45,10 +66,12 @@ flutter run
 The first launch is seeded with sample bookings in
 `lib/features/dashboard/data/sample_bookings.dart` and saves them locally.
 Later launches load the saved bookings. Use the **New booking** button on the
-Dashboard or Bookings tab to add a booking, open a booking to record a payment,
-or open the Calendar tab to browse events by month. Open the overflow menu (⋮)
-on the Dashboard and choose **Clear all bookings** to see the empty states; tap
-**Load sample data** to restore the preview.
+Dashboard or Bookings tab to add a booking, search the Bookings tab by client,
+event name or booking ID, open a booking to edit or delete its details or
+record a payment, open the Calendar tab to browse events by month, or open the
+Due tracker tab to follow up on overdue and upcoming balances. Open the
+overflow menu (⋮) on the Dashboard and choose **Clear all bookings** to see
+the empty states; tap **Load sample data** to restore the preview.
 
 ## Project structure
 
@@ -71,14 +94,19 @@ lib/
     presentation/widgets/           Stat cards, events, clear menu, empty states
   features/bookings/
     domain/booking_list_order.dart  Upcoming-first, then past-most-recent order
+    domain/booking_search.dart      Case-insensitive client, event and id search
     presentation/booking_details_screen.dart
     presentation/booking_form_screen.dart
+    presentation/edit_booking_screen.dart
     presentation/record_payment_screen.dart
     presentation/bookings_screen.dart
     presentation/widgets/booking_card.dart
     presentation/widgets/payment_status_tag.dart
   features/calendar/
     presentation/calendar_screen.dart  Monthly event calendar + day event list
+  features/balance_due/
+    domain/balance_due_tracker.dart  Overdue, due today and due soon grouping
+    presentation/balance_due_screen.dart  Balance due tracker screen
 ```
 
 All screens depend on the `BookingRepository` interface, so a database or
