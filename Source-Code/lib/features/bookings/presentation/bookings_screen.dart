@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/formatters/formatters.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/centered_message.dart';
 import '../../../core/widgets/notifyloop_app_bar.dart';
@@ -25,6 +26,8 @@ class BookingsScreen extends StatefulWidget {
 
   static const searchFieldKey = Key('bookings-search-field');
   static const clearSearchButtonKey = Key('bookings-clear-search');
+  static const dateRangeButtonKey = Key('bookings-date-range-button');
+  static const clearDateFilterButtonKey = Key('bookings-clear-date-filter');
   static const sortMenuButtonKey = Key('bookings-sort-menu');
 
   /// Key for the payment status filter chip for [filter].
@@ -46,6 +49,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
   BookingPaymentFilter _paymentFilter = BookingPaymentFilter.all;
+  DateTimeRange? _dateRange;
   BookingSortOption _sortOption = BookingSortOption.defaultOrder;
 
   @override
@@ -71,6 +75,24 @@ class _BookingsScreenState extends State<BookingsScreen> {
   void _clearPaymentFilter() {
     if (_paymentFilter == BookingPaymentFilter.all) return;
     setState(() => _paymentFilter = BookingPaymentFilter.all);
+  }
+
+  Future<void> _pickDateRange() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 5),
+      lastDate: DateTime(now.year + 10, 12, 31),
+      initialDateRange: _dateRange,
+      helpText: 'Select event date range',
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _dateRange = picked);
+  }
+
+  void _clearDateFilter() {
+    if (_dateRange == null) return;
+    setState(() => _dateRange = null);
   }
 
   void _selectSortOption(BookingSortOption option) {
@@ -209,20 +231,27 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
     return _BookingsContent(
       results: sortBookings(
-        filterBookingsByPaymentStatus(
-          searchBookings(bookings, _searchQuery),
-          _paymentFilter,
+        filterBookingsByDateRange(
+          filterBookingsByPaymentStatus(
+            searchBookings(bookings, _searchQuery),
+            _paymentFilter,
+          ),
+          startDate: _dateRange?.start,
+          endDate: _dateRange?.end,
         ),
         option: _sortOption,
       ),
       searchController: _searchController,
       searchQuery: _searchQuery,
       paymentFilter: _paymentFilter,
+      dateRange: _dateRange,
       sortOption: _sortOption,
       onSearchChanged: _onSearchChanged,
       onClearSearch: _clearSearch,
       onFilterSelected: _selectPaymentFilter,
       onClearFilter: _clearPaymentFilter,
+      onPickDateRange: _pickDateRange,
+      onClearDateFilter: _clearDateFilter,
       onSortSelected: _selectSortOption,
       onOpenBooking: _openBookingDetails,
     );
@@ -235,11 +264,14 @@ class _BookingsContent extends StatelessWidget {
     required this.searchController,
     required this.searchQuery,
     required this.paymentFilter,
+    required this.dateRange,
     required this.sortOption,
     required this.onSearchChanged,
     required this.onClearSearch,
     required this.onFilterSelected,
     required this.onClearFilter,
+    required this.onPickDateRange,
+    required this.onClearDateFilter,
     required this.onSortSelected,
     required this.onOpenBooking,
   });
@@ -248,11 +280,14 @@ class _BookingsContent extends StatelessWidget {
   final TextEditingController searchController;
   final String searchQuery;
   final BookingPaymentFilter paymentFilter;
+  final DateTimeRange? dateRange;
   final BookingSortOption sortOption;
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onClearSearch;
   final ValueChanged<BookingPaymentFilter> onFilterSelected;
   final VoidCallback onClearFilter;
+  final VoidCallback onPickDateRange;
+  final VoidCallback onClearDateFilter;
   final ValueChanged<BookingSortOption> onSortSelected;
   final ValueChanged<Booking> onOpenBooking;
 
@@ -263,9 +298,25 @@ class _BookingsContent extends StatelessWidget {
     final trimmedQuery = searchQuery.trim();
     final hasQuery = trimmedQuery.isNotEmpty;
     final hasFilter = paymentFilter != BookingPaymentFilter.all;
+    final hasDateFilter = dateRange != null;
 
     final String emptyMessage;
-    if (hasQuery && hasFilter) {
+    if (hasQuery && hasFilter && hasDateFilter) {
+      emptyMessage =
+          'No bookings match "$trimmedQuery" with the ${paymentFilter.label} '
+          'payment status in the selected date range.';
+    } else if (hasDateFilter && hasQuery) {
+      emptyMessage =
+          'No bookings match "$trimmedQuery" in the selected date range.';
+    } else if (hasDateFilter && hasFilter) {
+      emptyMessage =
+          'No bookings match the ${paymentFilter.label} payment status '
+          'in the selected date range.';
+    } else if (hasDateFilter) {
+      emptyMessage =
+          'No bookings fall within the selected event date range. '
+          'Try different dates or clear the date filter.';
+    } else if (hasQuery && hasFilter) {
       emptyMessage =
           'No bookings match "$trimmedQuery" with the ${paymentFilter.label} '
           'payment status. Try a different search or payment status.';
@@ -340,6 +391,12 @@ class _BookingsContent extends StatelessWidget {
                 onSelected: onFilterSelected,
               ),
               const SizedBox(height: 12),
+              _DateRangeFilterBar(
+                dateRange: dateRange,
+                onPick: onPickDateRange,
+                onClear: onClearDateFilter,
+              ),
+              const SizedBox(height: 12),
               _BookingSortMenu(
                 selected: sortOption,
                 onSelected: onSortSelected,
@@ -370,6 +427,12 @@ class _BookingsContent extends StatelessWidget {
                             size: 18,
                           ),
                           label: const Text('Clear filter'),
+                        ),
+                      if (hasDateFilter)
+                        OutlinedButton.icon(
+                          onPressed: onClearDateFilter,
+                          icon: const Icon(Icons.event_busy_rounded, size: 18),
+                          label: const Text('Clear Date Filter'),
                         ),
                     ],
                   ),
@@ -526,6 +589,68 @@ class _PaymentStatusFilterBar extends StatelessWidget {
               ),
           ],
         ),
+      ],
+    );
+  }
+}
+
+class _DateRangeFilterBar extends StatelessWidget {
+  const _DateRangeFilterBar({
+    required this.dateRange,
+    required this.onPick,
+    required this.onClear,
+  });
+
+  final DateTimeRange? dateRange;
+  final VoidCallback onPick;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final palette = context.palette;
+    final textStyles = context.textStyles;
+    final range = dateRange;
+    final label = range == null
+        ? 'Event dates: Any date'
+        : '${formatEventDate(range.start)} – ${formatEventDate(range.end)}';
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        OutlinedButton.icon(
+          key: BookingsScreen.dateRangeButtonKey,
+          onPressed: onPick,
+          style: OutlinedButton.styleFrom(
+            backgroundColor: range == null
+                ? palette.card
+                : colors.primaryContainer,
+            foregroundColor: range == null
+                ? colors.onSurface
+                : colors.onPrimaryContainer,
+            side: BorderSide(
+              color: range == null ? palette.cardBorder : colors.primary,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            textStyle: textStyles.labelLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          icon: const Icon(Icons.date_range_rounded, size: 18),
+          label: Text(label),
+        ),
+        if (range != null)
+          TextButton.icon(
+            key: BookingsScreen.clearDateFilterButtonKey,
+            onPressed: onClear,
+            icon: const Icon(Icons.close_rounded, size: 18),
+            label: const Text('Clear Date Filter'),
+          ),
       ],
     );
   }

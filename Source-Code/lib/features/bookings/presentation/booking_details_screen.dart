@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/formatters/formatters.dart';
@@ -8,6 +9,8 @@ import '../../../core/widgets/notifyloop_app_bar.dart';
 import '../../dashboard/data/booking_repository.dart';
 import '../../dashboard/domain/booking.dart';
 import '../../dashboard/presentation/widgets/empty_state.dart';
+import '../domain/payment_receipt.dart';
+import 'booking_form_screen.dart';
 import 'edit_booking_screen.dart';
 import 'record_payment_screen.dart';
 import 'widgets/event_category_tag.dart';
@@ -25,9 +28,14 @@ class BookingDetailsScreen extends StatefulWidget {
   final String bookingId;
 
   static const editButtonKey = Key('edit-booking-button');
+  static const duplicateButtonKey = Key('duplicate-booking-button');
   static const deleteButtonKey = Key('delete-booking-button');
   static const categoryKey = Key('booking-details-category');
   static const notesKey = Key('booking-details-notes');
+
+  /// Key for the Copy Receipt button of the payment at [index] (newest first).
+  static Key copyReceiptButtonKey(int index) =>
+      Key('copy-receipt-button-$index');
 
   @override
   State<BookingDetailsScreen> createState() => _BookingDetailsScreenState();
@@ -96,6 +104,21 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     );
     if (!mounted || saved != true) return;
     await _reload();
+  }
+
+  Future<void> _duplicateBooking(Booking booking) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => BookingFormScreen(
+          repository: widget.repository,
+          initialBooking: booking,
+        ),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Booking duplicated.')),
+    );
   }
 
   Future<void> _deleteBooking(Booking booking) async {
@@ -201,6 +224,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     return _BookingDetailsContent(
       booking: booking,
       onEdit: _isDeleting ? null : () => _editBooking(booking),
+      onDuplicate: _isDeleting ? null : () => _duplicateBooking(booking),
       onDelete: _isDeleting ? null : () => _deleteBooking(booking),
     );
   }
@@ -210,11 +234,13 @@ class _BookingDetailsContent extends StatelessWidget {
   const _BookingDetailsContent({
     required this.booking,
     required this.onEdit,
+    required this.onDuplicate,
     required this.onDelete,
   });
 
   final Booking booking;
   final VoidCallback? onEdit;
+  final VoidCallback? onDuplicate;
   final VoidCallback? onDelete;
 
   @override
@@ -255,6 +281,12 @@ class _BookingDetailsContent extends StatelessWidget {
                         onPressed: onEdit,
                         icon: const Icon(Icons.edit_outlined, size: 18),
                         label: const Text('Edit booking'),
+                      ),
+                      OutlinedButton.icon(
+                        key: BookingDetailsScreen.duplicateButtonKey,
+                        onPressed: onDuplicate,
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                        label: const Text('Duplicate'),
                       ),
                       OutlinedButton.icon(
                         key: BookingDetailsScreen.deleteButtonKey,
@@ -464,10 +496,16 @@ class _BookingDetailsContent extends StatelessWidget {
                       'with the amount, date and notes.',
                 )
               else
-                for (final payment in payments)
+                for (var i = 0; i < payments.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: _PaymentHistoryCard(payment: payment),
+                    child: _PaymentHistoryCard(
+                      booking: booking,
+                      payment: payments[i],
+                      copyReceiptKey: BookingDetailsScreen.copyReceiptButtonKey(
+                        i,
+                      ),
+                    ),
                   ),
             ],
           ),
@@ -558,9 +596,24 @@ class _AmountRow extends StatelessWidget {
 }
 
 class _PaymentHistoryCard extends StatelessWidget {
-  const _PaymentHistoryCard({required this.payment});
+  const _PaymentHistoryCard({
+    required this.booking,
+    required this.payment,
+    required this.copyReceiptKey,
+  });
 
+  final Booking booking;
   final BookingPayment payment;
+  final Key copyReceiptKey;
+
+  Future<void> _copyReceipt(BuildContext context) async {
+    final receipt = buildPaymentReceiptText(booking: booking, payment: payment);
+    await Clipboard.setData(ClipboardData(text: receipt));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Receipt copied.')));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -616,6 +669,24 @@ class _PaymentHistoryCard extends StatelessWidget {
                     ),
                   ),
                 ],
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: copyReceiptKey,
+                    onPressed: () => _copyReceipt(context),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.copy_rounded, size: 16),
+                    label: const Text('Copy Receipt'),
+                  ),
+                ),
               ],
             ),
           ),

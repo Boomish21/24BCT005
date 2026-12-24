@@ -13,9 +13,20 @@ import 'widgets/event_category_tag.dart';
 
 /// Form for adding a new booking to the shared repository.
 class BookingFormScreen extends StatefulWidget {
-  const BookingFormScreen({super.key, required this.repository});
+  const BookingFormScreen({
+    super.key,
+    required this.repository,
+    this.initialBooking,
+  });
 
   final BookingRepository repository;
+
+  /// Optional booking used to prefill a new booking when duplicating.
+  ///
+  /// Copies client, event name, phone number, category, total amount and notes,
+  /// while leaving dates blank, advance paid at zero, and generating a new ID
+  /// with no payment history.
+  final Booking? initialBooking;
 
   static const clientNameFieldKey = Key('new-booking-client-name');
   static const phoneFieldKey = Key('new-booking-phone');
@@ -48,6 +59,20 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   EventCategory _category = EventCategory.other;
   bool _isSaving = false;
   bool _hasAttemptedSubmit = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialBooking;
+    if (initial == null) return;
+    _clientNameController.text = initial.customerName;
+    _phoneController.text = initial.phoneNumber;
+    _eventNameController.text = initial.eventTitle;
+    _totalAmountController.text = '${initial.totalAmount}';
+    _advancePaidController.text = '0';
+    _category = initial.category;
+    _notesController.text = initial.notes;
+  }
 
   @override
   void dispose() {

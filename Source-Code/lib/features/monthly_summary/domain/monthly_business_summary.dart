@@ -4,6 +4,20 @@ import 'package:flutter/foundation.dart';
 
 import '../../dashboard/domain/booking.dart';
 
+/// Booking count and total value for a single [EventCategory] in a month.
+@immutable
+class CategoryMonthlySummary {
+  const CategoryMonthlySummary({
+    required this.category,
+    required this.bookingCount,
+    required this.totalBookingValue,
+  });
+
+  final EventCategory category;
+  final int bookingCount;
+  final int totalBookingValue;
+}
+
 /// Business totals for bookings whose event date falls in one calendar month.
 ///
 /// Bookings are grouped by the month of their event date. Money values are
@@ -18,6 +32,7 @@ class MonthlyBusinessSummary {
     required this.totalBookingValue,
     required this.totalAmountPaid,
     required this.totalOutstandingBalance,
+    this.categorySummaries = const [],
   });
 
   /// Summary for [month], ignoring any day or time-of-day component.
@@ -38,6 +53,7 @@ class MonthlyBusinessSummary {
       totalBookingValue: 0,
       totalAmountPaid: 0,
       totalOutstandingBalance: 0,
+      categorySummaries: _emptyCategorySummaries(),
     );
   }
 
@@ -64,6 +80,7 @@ class MonthlyBusinessSummary {
         totalBookingValue: totals.totalBookingValue,
         totalAmountPaid: totals.totalAmountPaid,
         totalOutstandingBalance: totals.totalOutstandingBalance,
+        categorySummaries: totals.toCategorySummaries(),
       );
     }
     return UnmodifiableMapView(grouped);
@@ -76,6 +93,7 @@ class MonthlyBusinessSummary {
   final int totalBookingValue;
   final int totalAmountPaid;
   final int totalOutstandingBalance;
+  final List<CategoryMonthlySummary> categorySummaries;
 
   bool get hasBookings => totalBookings > 0;
   bool get hasOutstandingBalance => totalOutstandingBalance > 0;
@@ -88,6 +106,16 @@ class MonthlyBusinessSummary {
 
   static DateTime _monthStart(DateTime value) =>
       DateTime(value.year, value.month);
+
+  static List<CategoryMonthlySummary> _emptyCategorySummaries() =>
+      List.unmodifiable([
+        for (final category in EventCategory.values)
+          CategoryMonthlySummary(
+            category: category,
+            bookingCount: 0,
+            totalBookingValue: 0,
+          ),
+      ]);
 }
 
 class _RunningTotals {
@@ -95,11 +123,26 @@ class _RunningTotals {
   int totalBookingValue = 0;
   int totalAmountPaid = 0;
   int totalOutstandingBalance = 0;
+  final Map<EventCategory, int> _categoryCounts = {};
+  final Map<EventCategory, int> _categoryValues = {};
 
   void add(Booking booking) {
     totalBookings++;
     totalBookingValue += booking.totalAmount;
     totalAmountPaid += booking.advanceAmount;
     totalOutstandingBalance += booking.outstandingAmount;
+    final category = booking.category;
+    _categoryCounts[category] = (_categoryCounts[category] ?? 0) + 1;
+    _categoryValues[category] =
+        (_categoryValues[category] ?? 0) + booking.totalAmount;
   }
+
+  List<CategoryMonthlySummary> toCategorySummaries() => List.unmodifiable([
+    for (final category in EventCategory.values)
+      CategoryMonthlySummary(
+        category: category,
+        bookingCount: _categoryCounts[category] ?? 0,
+        totalBookingValue: _categoryValues[category] ?? 0,
+      ),
+  ]);
 }

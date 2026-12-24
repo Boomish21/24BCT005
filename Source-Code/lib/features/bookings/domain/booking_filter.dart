@@ -40,3 +40,35 @@ List<Booking> filterBookingsByPaymentStatus(
   }
   return List<Booking>.unmodifiable(bookings.where(filter.matches));
 }
+
+/// Filters [bookings] to those whose event date falls within [startDate] and
+/// [endDate] inclusive (comparing calendar dates only).
+///
+/// If either bound is null, that side is left unbounded.
+List<Booking> filterBookingsByDateRange(
+  Iterable<Booking> bookings, {
+  DateTime? startDate,
+  DateTime? endDate,
+}) {
+  if (startDate == null && endDate == null) {
+    return List<Booking>.unmodifiable(bookings);
+  }
+  final start = startDate == null
+      ? null
+      : DateTime(startDate.year, startDate.month, startDate.day);
+  final end = endDate == null
+      ? null
+      : DateTime(endDate.year, endDate.month, endDate.day);
+  return List<Booking>.unmodifiable(
+    bookings.where((booking) {
+      final date = DateTime(
+        booking.eventDate.year,
+        booking.eventDate.month,
+        booking.eventDate.day,
+      );
+      if (start != null && date.isBefore(start)) return false;
+      if (end != null && date.isAfter(end)) return false;
+      return true;
+    }),
+  );
+}
