@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_theme.dart';
 import 'features/bookings/presentation/bookings_screen.dart';
+import 'features/calendar/presentation/calendar_screen.dart';
 import 'features/dashboard/data/booking_repository.dart';
 import 'features/dashboard/presentation/dashboard_screen.dart';
 
-/// Top-level shell that switches between the Dashboard and Bookings tabs.
+/// Top-level shell that switches between Dashboard, Bookings and Calendar.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.repository});
 
@@ -30,7 +31,8 @@ class _HomeShellState extends State<HomeShell> {
       // from the shared repository.
       body: switch (_selectedIndex) {
         0 => DashboardScreen(repository: widget.repository),
-        _ => BookingsScreen(repository: widget.repository),
+        1 => BookingsScreen(repository: widget.repository),
+        _ => CalendarScreen(repository: widget.repository),
       },
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
@@ -49,6 +51,11 @@ class _HomeShellState extends State<HomeShell> {
               icon: Icon(Icons.event_note_outlined),
               selectedIcon: Icon(Icons.event_note_rounded),
               label: 'Bookings',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.calendar_month_outlined),
+              selectedIcon: Icon(Icons.calendar_month_rounded),
+              label: 'Calendar',
             ),
           ],
         ),

@@ -8,6 +8,8 @@ import '../../dashboard/data/sample_bookings.dart';
 import '../../dashboard/domain/booking.dart';
 import '../../dashboard/presentation/widgets/empty_state.dart';
 import '../domain/booking_list_order.dart';
+import 'booking_details_screen.dart';
+import 'booking_form_screen.dart';
 import 'widgets/booking_card.dart';
 
 /// Lists every booking with its client, event date, total amount and payment
@@ -74,11 +76,40 @@ class _BookingsScreenState extends State<BookingsScreen> {
     await _reload();
   }
 
+  Future<void> _openBookingDetails(Booking booking) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => BookingDetailsScreen(
+          repository: widget.repository,
+          bookingId: booking.id,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await _reload();
+  }
+
+  Future<void> _openBookingForm() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => BookingFormScreen(repository: widget.repository),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    await _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const NotifyloopAppBar(),
       body: SafeArea(top: false, child: _buildBody()),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'new-booking-bookings',
+        onPressed: _openBookingForm,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('New booking'),
+      ),
     );
   }
 
@@ -126,14 +157,18 @@ class _BookingsScreenState extends State<BookingsScreen> {
       );
     }
 
-    return _BookingsContent(bookings: bookings);
+    return _BookingsContent(
+      bookings: bookings,
+      onOpenBooking: _openBookingDetails,
+    );
   }
 }
 
 class _BookingsContent extends StatelessWidget {
-  const _BookingsContent({required this.bookings});
+  const _BookingsContent({required this.bookings, required this.onOpenBooking});
 
   final List<Booking> bookings;
+  final ValueChanged<Booking> onOpenBooking;
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +176,7 @@ class _BookingsContent extends StatelessWidget {
     final textStyles = context.textStyles;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
@@ -192,7 +227,10 @@ class _BookingsContent extends StatelessWidget {
               for (final booking in bookings)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: BookingCard(booking: booking),
+                  child: BookingCard(
+                    booking: booking,
+                    onTap: () => onOpenBooking(booking),
+                  ),
                 ),
             ],
           ),

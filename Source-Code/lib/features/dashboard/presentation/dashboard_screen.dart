@@ -6,6 +6,7 @@ import '../../../core/widgets/notifyloop_app_bar.dart';
 import '../data/booking_repository.dart';
 import '../data/sample_bookings.dart';
 import '../domain/booking.dart';
+import '../../bookings/presentation/booking_form_screen.dart';
 import '../domain/dashboard_summary.dart';
 import 'widgets/clear_bookings_menu.dart';
 import 'widgets/empty_state.dart';
@@ -78,6 +79,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await _reload();
   }
 
+  Future<void> _openBookingForm() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => BookingFormScreen(repository: widget.repository),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    await _reload();
+  }
+
   Future<void> _confirmClearBookings() async {
     final colors = context.colors;
     final shouldClear = await showDialog<bool>(
@@ -122,6 +133,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ],
       ),
       body: SafeArea(top: false, child: _buildBody(summary)),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'new-booking-dashboard',
+        onPressed: _openBookingForm,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('New booking'),
+      ),
     );
   }
 
@@ -183,7 +200,7 @@ class _DashboardContent extends StatelessWidget {
     final textStyles = context.textStyles;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),

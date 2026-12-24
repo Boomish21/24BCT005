@@ -1,0 +1,460 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/formatters/formatters.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/centered_message.dart';
+import '../../../core/widgets/notifyloop_app_bar.dart';
+import '../../dashboard/data/booking_repository.dart';
+import '../../dashboard/domain/booking.dart';
+import '../../dashboard/presentation/widgets/empty_state.dart';
+import 'record_payment_screen.dart';
+import 'widgets/payment_status_tag.dart';
+
+/// Details for one booking, including amounts and recorded payment history.
+class BookingDetailsScreen extends StatefulWidget {
+  const BookingDetailsScreen({
+    super.key,
+    required this.repository,
+    required this.bookingId,
+  });
+
+  final BookingRepository repository;
+  final String bookingId;
+
+  @override
+  State<BookingDetailsScreen> createState() => _BookingDetailsScreenState();
+}
+
+class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
+  Booking? _booking;
+  Object? _error;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBooking();
+  }
+
+  Future<void> _loadBooking() async {
+    try {
+      final bookings = await widget.repository.fetchBookings();
+      if (!mounted) return;
+      final booking = bookings
+          .where((item) => item.id == widget.bookingId)
+          .firstOrNull;
+      setState(() {
+        _booking = booking;
+        _error = booking == null ? StateError('Booking not found') : null;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error;
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _reload() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    await _loadBooking();
+  }
+
+  Future<void> _recordPayment(Booking booking) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => RecordPaymentScreen(
+          repository: widget.repository,
+          booking: booking,
+        ),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    await _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final booking = _booking;
+    final canRecordPayment =
+        !_isLoading &&
+        _error == null &&
+        booking != null &&
+        booking.outstandingAmount > 0;
+
+    return Scaffold(
+      appBar: const NotifyloopAppBar(),
+      body: SafeArea(top: false, child: _buildBody(booking)),
+      floatingActionButton: canRecordPayment
+          ? FloatingActionButton.extended(
+              heroTag: 'record-payment-${booking.id}',
+              onPressed: () => _recordPayment(booking),
+              icon: const Icon(Icons.payments_rounded),
+              label: const Text('Record payment'),
+            )
+          : null,
+    );
+  }
+
+  Widget _buildBody(Booking? booking) {
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_error != null || booking == null) {
+      final colors = context.colors;
+      return CenteredMessage(
+        child: EmptyState(
+          icon: Icons.cloud_off_rounded,
+          iconColor: colors.onErrorContainer,
+          iconBackground: colors.errorContainer,
+          title: "Couldn't load this booking",
+          message:
+              'Something went wrong while fetching this booking. '
+              'Please try again.',
+          action: FilledButton.icon(
+            onPressed: _reload,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Try again'),
+          ),
+        ),
+      );
+    }
+
+    return _BookingDetailsContent(booking: booking);
+  }
+}
+
+class _BookingDetailsContent extends StatelessWidget {
+  const _BookingDetailsContent({required this.booking});
+
+  final Booking booking;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final textStyles = context.textStyles;
+    final payments = booking.payments.toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Booking details',
+                style: textStyles.headlineMedium?.copyWith(
+                  color: colors.onSurface,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.8,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                booking.id,
+                style: textStyles.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 20),
+              AppCard(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            booking.eventTitle,
+                            style: textStyles.titleLarge?.copyWith(
+                              color: colors.onSurface,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
+                              height: 1.25,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        PaymentStatusTag(status: booking.paymentStatus),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    _DetailRow(
+                      icon: Icons.person_outline_rounded,
+                      label: booking.customerName,
+                    ),
+                    if (booking.phoneNumber.trim().isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      _DetailRow(
+                        icon: Icons.phone_outlined,
+                        label: booking.phoneNumber,
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    _DetailRow(
+                      icon: Icons.event_rounded,
+                      label: formatEventDate(booking.eventDate),
+                    ),
+                    const SizedBox(height: 8),
+                    _DetailRow(
+                      icon: Icons.event_available_rounded,
+                      label:
+                          'Balance due ${formatEventDate(booking.balanceDueDate)}',
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+              AppCard(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Payment summary',
+                      style: textStyles.titleMedium?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _AmountRow(
+                      label: 'Total amount',
+                      value: formatMoney(booking.totalAmount),
+                    ),
+                    const SizedBox(height: 10),
+                    _AmountRow(
+                      label: 'Paid so far',
+                      value: formatMoney(booking.advanceAmount),
+                      valueColor: colors.secondary,
+                    ),
+                    const SizedBox(height: 12),
+                    Divider(height: 1, color: colors.outlineVariant),
+                    const SizedBox(height: 12),
+                    _AmountRow(
+                      label: 'Outstanding balance',
+                      value: formatMoney(booking.outstandingAmount),
+                      valueColor: booking.isFullyPaid
+                          ? colors.secondary
+                          : colors.tertiary,
+                      emphasize: true,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Payment history',
+                      style: textStyles.titleLarge?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${payments.length}',
+                      style: textStyles.labelMedium?.copyWith(
+                        color: colors.onPrimaryContainer,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (payments.isEmpty)
+                const EmptyState(
+                  compact: true,
+                  icon: Icons.history_rounded,
+                  title: 'No payments recorded yet',
+                  message:
+                      'Payments you record for this booking will appear here '
+                      'with the amount, date and notes.',
+                )
+              else
+                for (final payment in payments)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _PaymentHistoryCard(payment: payment),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: colors.onSurfaceVariant),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            label,
+            style: context.textStyles.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AmountRow extends StatelessWidget {
+  const _AmountRow({
+    required this.label,
+    required this.value,
+    this.valueColor,
+    this.emphasize = false,
+  });
+
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final bool emphasize;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final textStyles = context.textStyles;
+
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: (emphasize ? textStyles.titleSmall : textStyles.bodyMedium)
+                ?.copyWith(
+                  color: emphasize ? colors.onSurface : colors.onSurfaceVariant,
+                  fontWeight: emphasize ? FontWeight.w700 : FontWeight.w600,
+                ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              value,
+              maxLines: 1,
+              style:
+                  (emphasize ? textStyles.titleMedium : textStyles.titleSmall)
+                      ?.copyWith(
+                        color: valueColor ?? colors.onSurface,
+                        fontWeight: FontWeight.w800,
+                      ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PaymentHistoryCard extends StatelessWidget {
+  const _PaymentHistoryCard({required this.payment});
+
+  final BookingPayment payment;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final textStyles = context.textStyles;
+    final notes = payment.notes.trim();
+
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: colors.secondaryContainer,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(
+              Icons.payments_rounded,
+              size: 21,
+              color: colors.onSecondaryContainer,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  formatMoney(payment.amount),
+                  style: textStyles.titleMedium?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  formatEventDate(payment.date),
+                  style: textStyles.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (notes.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    notes,
+                    style: textStyles.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

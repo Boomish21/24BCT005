@@ -34,5 +34,6 @@ void main() {
 
     expect(formatEventDate(date), 'Thu, 24 Dec 2026');
     expect(formatMonthLabel(date), 'DEC');
+    expect(formatMonthYear(date), 'December 2026');
   });
 }

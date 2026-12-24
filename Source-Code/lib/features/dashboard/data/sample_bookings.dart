@@ -2,9 +2,9 @@ import '../domain/booking.dart';
 
 /// Realistic preview data for the dashboard.
 ///
-/// Booking creation is not part of this milestone yet, so the app ships with
-/// these sample bookings. Dates are generated relative to [today] so the
-/// upcoming events always stay upcoming whenever the app is opened.
+/// The app seeds these on the first launch and persists them locally. Dates
+/// are generated relative to [today] so the preview events always stay
+/// upcoming whenever the seed data is created.
 List<Booking> sampleBookings({DateTime? today}) {
   final base = today ?? DateTime.now();
   DateTime inDays(int days) => DateTime(base.year, base.month, base.day + days);

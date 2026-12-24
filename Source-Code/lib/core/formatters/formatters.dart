@@ -7,6 +7,7 @@ final NumberFormat _money = NumberFormat.currency(
 );
 final DateFormat _eventDate = DateFormat('EEE, d MMM yyyy');
 final DateFormat _monthLabel = DateFormat('MMM');
+final DateFormat _monthYear = DateFormat('MMMM yyyy');
 
 /// Formats a whole-rupee amount with Indian digit grouping, e.g. `₹2,50,000`.
 String formatMoney(int amount) => _money.format(amount);
@@ -17,6 +18,9 @@ String formatEventDate(DateTime date) => _eventDate.format(date);
 /// Formats the month abbreviation shown on an event date tile, e.g. `JAN`.
 String formatMonthLabel(DateTime date) =>
     _monthLabel.format(date).toUpperCase();
+
+/// Formats a calendar month heading, e.g. `January 2027`.
+String formatMonthYear(DateTime date) => _monthYear.format(date);
 
 /// Whole calendar days from [from] (defaults to now) until [date].
 ///
