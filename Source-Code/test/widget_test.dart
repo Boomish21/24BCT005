@@ -79,7 +79,8 @@ void main() {
       await _pumpApp(tester, repository);
 
       expect(find.text('Notifyloop'), findsOneWidget);
-      expect(find.text('Dashboard'), findsOneWidget);
+      // Page heading plus the Dashboard navigation destination.
+      expect(find.text('Dashboard'), findsNWidgets(2));
 
       // Four headline metrics: total bookings, advances received,
       // outstanding balances and upcoming events.
@@ -178,7 +179,7 @@ void main() {
 
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
-        expect(find.text('Dashboard'), findsOneWidget);
+        expect(find.text('Dashboard'), findsNWidgets(2));
         expect(find.text('Total bookings'), findsOneWidget);
 
         // Now confirm the clear.
@@ -213,7 +214,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text("Couldn't load your dashboard"), findsNothing);
-      expect(find.text('Dashboard'), findsOneWidget);
+      expect(find.text('Dashboard'), findsNWidgets(2));
       expect(find.text('₹60,000'), findsOneWidget);
       expect(repository.fetchCount, 2);
     });

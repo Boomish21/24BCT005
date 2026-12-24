@@ -1,13 +1,13 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/centered_message.dart';
+import '../../../core/widgets/notifyloop_app_bar.dart';
 import '../data/booking_repository.dart';
 import '../data/sample_bookings.dart';
 import '../domain/booking.dart';
 import '../domain/dashboard_summary.dart';
-import 'widgets/dashboard_app_bar.dart';
+import 'widgets/clear_bookings_menu.dart';
 import 'widgets/empty_state.dart';
 import 'widgets/summary_grid.dart';
 import 'widgets/upcoming_events_section.dart';
@@ -86,7 +86,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         icon: const Icon(Icons.delete_outline_rounded),
         title: const Text('Clear all bookings?'),
         content: const Text(
-          'This removes every booking from the dashboard. '
+          'This removes every booking from the dashboard and bookings list. '
           'This action cannot be undone.',
         ),
         actions: [
@@ -115,8 +115,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final canClear = !_isLoading && summary != null && summary.hasBookings;
 
     return Scaffold(
-      appBar: DashboardAppBar(
-        onClearBookings: canClear ? _confirmClearBookings : null,
+      appBar: NotifyloopAppBar(
+        actions: [
+          if (canClear)
+            ClearBookingsMenu(onClearBookings: _confirmClearBookings),
+        ],
       ),
       body: SafeArea(top: false, child: _buildBody(summary)),
     );
@@ -129,7 +132,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     if (_error != null || summary == null) {
       final colors = context.colors;
-      return _CenteredMessage(
+      return CenteredMessage(
         child: EmptyState(
           icon: Icons.cloud_off_rounded,
           iconColor: colors.onErrorContainer,
@@ -148,7 +151,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     if (!summary.hasBookings) {
-      return _CenteredMessage(
+      return CenteredMessage(
         child: EmptyState(
           icon: Icons.event_available_rounded,
           title: 'No bookings yet',
@@ -166,33 +169,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     return _DashboardContent(summary: summary);
-  }
-}
-
-/// Vertically centred, scroll-safe wrapper for full-screen empty states.
-class _CenteredMessage extends StatelessWidget {
-  const _CenteredMessage({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: math.max(0, constraints.maxHeight - 48),
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: child,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

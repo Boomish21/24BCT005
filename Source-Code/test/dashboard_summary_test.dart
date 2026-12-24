@@ -179,5 +179,30 @@ void main() {
       expect(fullyPaid.outstandingAmount, 0);
       expect(fullyPaid.isFullyPaid, isTrue);
     });
+
+    test('derives payment status from the advance collected', () {
+      final unpaid = _booking(
+        id: 'unpaid',
+        eventDate: DateTime(2027, 1, 1),
+        total: 100000,
+        advance: 0,
+      );
+      final partlyPaid = _booking(
+        id: 'partly-paid',
+        eventDate: DateTime(2027, 1, 1),
+        total: 100000,
+        advance: 40000,
+      );
+      final fullyPaid = _booking(
+        id: 'paid',
+        eventDate: DateTime(2027, 1, 1),
+        total: 100000,
+        advance: 100000,
+      );
+
+      expect(unpaid.paymentStatus, PaymentStatus.unpaid);
+      expect(partlyPaid.paymentStatus, PaymentStatus.partiallyPaid);
+      expect(fullyPaid.paymentStatus, PaymentStatus.paid);
+    });
   });
 }

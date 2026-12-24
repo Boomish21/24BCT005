@@ -1,15 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/theme/app_theme.dart';
+import '../theme/app_theme.dart';
 
-enum _AppBarAction { clearBookings }
+/// Shared app bar with the Notifyloop brand and optional trailing actions.
+class NotifyloopAppBar extends StatelessWidget implements PreferredSizeWidget {
+  const NotifyloopAppBar({super.key, this.actions = const []});
 
-/// App bar with the Notifyloop brand and an optional overflow menu.
-class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const DashboardAppBar({super.key, this.onClearBookings});
-
-  /// When non-null, the overflow menu offers to clear all bookings.
-  final VoidCallback? onClearBookings;
+  final List<Widget> actions;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -39,37 +36,7 @@ class DashboardAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
         ],
       ),
-      actions: [
-        if (onClearBookings != null)
-          PopupMenuButton<_AppBarAction>(
-            tooltip: 'More options',
-            icon: const Icon(Icons.more_vert_rounded),
-            position: PopupMenuPosition.under,
-            onSelected: (action) {
-              switch (action) {
-                case _AppBarAction.clearBookings:
-                  onClearBookings?.call();
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: _AppBarAction.clearBookings,
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.delete_outline_rounded,
-                      size: 20,
-                      color: context.colors.error,
-                    ),
-                    const SizedBox(width: 12),
-                    const Flexible(child: Text('Clear all bookings')),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        const SizedBox(width: 8),
-      ],
+      actions: [...actions, const SizedBox(width: 8)],
     );
   }
 }
