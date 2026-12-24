@@ -59,7 +59,10 @@ Future<void> _openBookingsTab(WidgetTester tester) async {
 
 Future<void> _openBookingDetailsFromBookings(WidgetTester tester) async {
   await _openBookingsTab(tester);
-  await tester.tap(find.text('Sharma Wedding Reception'));
+  final booking = find.text('Sharma Wedding Reception');
+  await tester.ensureVisible(booking);
+  await tester.pumpAndSettle();
+  await tester.tap(booking);
   await tester.pumpAndSettle();
   expect(find.byType(BookingDetailsScreen), findsOneWidget);
 }

@@ -1,14 +1,20 @@
 # Notifyloop
 
 Notifyloop is a Flutter mobile app for event service providers. This milestone
-delivers the provider dashboard, bookings list with search, new booking form,
-booking editing and deletion, payments, an event calendar and a balance due
-tracker.
+delivers the provider dashboard, bookings list with search, payment status
+filter and sorting, new booking form, booking editing and deletion, payments,
+a client directory built from existing bookings, a monthly business summary,
+an event calendar and a balance due tracker.
 
 ## What's included
 
 - **Dashboard** with the app name and four headline metrics: total bookings,
-  advances received, outstanding balances and upcoming events.
+  advances received, outstanding balances and upcoming events, plus a
+  **Monthly summary** button.
+- **Monthly business summary** opened from the Dashboard, grouped by the event
+  date month. Shows total bookings, total booking value, total amount paid and
+  total outstanding balance for the selected month, with previous and next
+  month controls and an empty state for months without bookings.
 - **Upcoming events** sorted soonest first, each showing the event date,
   countdown, amount still due (or "Paid in full") and customer.
 - **Bookings** screen listing every booking with the event name, client name,
@@ -19,8 +25,22 @@ tracker.
   clear button resets the search, and the existing booking order and navigation
   to booking details are kept. A "No bookings found" message appears when
   nothing matches.
-- **Navigation** between Dashboard, Bookings, Calendar and the Due tracker
-  with a Material 3 navigation bar; all screens read from the same
+- **Payment status filter** on the Bookings screen with All, Unpaid, Advance
+  Paid and Paid in Full choices. It combines with the search query, keeps the
+  existing booking order, and shows an empty state with clear actions when no
+  bookings match.
+- **Sort bookings** on the Bookings screen by Default order, Event date,
+  Balance due date, Highest outstanding balance or Lowest outstanding balance.
+  Sorting works with the active search and payment status filter, and the
+  selected sort stays active after returning from booking details.
+- **Client directory** on the Clients tab, built from existing bookings and
+  grouped by phone number (ignoring spaces, dashes and parentheses) or by
+  client name when no phone number exists. Each client shows their name, phone
+  number, total bookings and total outstanding balance. Tap a client to see
+  their bookings and tap a booking to open the existing details screen; totals
+  refresh after edits, payments or deletions.
+- **Navigation** between Dashboard, Bookings, Clients, Calendar and the Due
+  tracker with a Material 3 navigation bar; all screens read from the same
   `BookingRepository`.
 - **Persistent local storage** using `shared_preferences`, so bookings and
   clear/sample data choices survive closing and reopening the app on Android,
@@ -51,8 +71,10 @@ tracker.
   event, outstanding amount and balance due date; tap a row to open the
   existing booking details screen. Paid bookings and balances due later are
   left out, and the tracker refreshes after edits, payments or deletions.
-- **Empty states** when there are no bookings yet, when a search has no
-  matches, when there are no upcoming events, and when loading fails.
+- **Empty states** when there are no bookings yet, when there are no clients,
+  when a client's last booking is removed, when a month has no bookings, when
+  a search or payment status filter has no matches, when there are no upcoming
+  events, and when loading fails.
 - **Material 3** styling with a professional blue theme (light and dark),
   teal for received payments and amber for outstanding balances.
 
@@ -67,9 +89,12 @@ The first launch is seeded with sample bookings in
 `lib/features/dashboard/data/sample_bookings.dart` and saves them locally.
 Later launches load the saved bookings. Use the **New booking** button on the
 Dashboard or Bookings tab to add a booking, search the Bookings tab by client,
-event name or booking ID, open a booking to edit or delete its details or
-record a payment, open the Calendar tab to browse events by month, or open the
-Due tracker tab to follow up on overdue and upcoming balances. Open the
+event name or booking ID, filter it by payment status and choose a sort order,
+open a booking to edit or delete its details or record a payment, tap
+**Monthly summary** on the Dashboard to review monthly totals, open the
+Clients tab to browse clients grouped by phone number or name and drill into
+a client's bookings, open the Calendar tab to browse events by month, or open
+the Due tracker tab to follow up on overdue and upcoming balances. Open the
 overflow menu (⋮) on the Dashboard and choose **Clear all bookings** to see
 the empty states; tap **Load sample data** to restore the preview.
 
@@ -95,6 +120,8 @@ lib/
   features/bookings/
     domain/booking_list_order.dart  Upcoming-first, then past-most-recent order
     domain/booking_search.dart      Case-insensitive client, event and id search
+    domain/booking_filter.dart      Payment status filtering (All + 3 statuses)
+    domain/booking_sort.dart        Sort options for dates and outstanding amounts
     presentation/booking_details_screen.dart
     presentation/booking_form_screen.dart
     presentation/edit_booking_screen.dart
@@ -102,6 +129,15 @@ lib/
     presentation/bookings_screen.dart
     presentation/widgets/booking_card.dart
     presentation/widgets/payment_status_tag.dart
+  features/monthly_summary/
+    domain/monthly_business_summary.dart  Monthly grouping + business totals
+    presentation/monthly_summary_screen.dart  Month controls + summary screen
+    presentation/widgets/monthly_summary_grid.dart  Four monthly metric cards
+  features/clients/
+    domain/client_directory.dart     Grouping by phone or name + client totals
+    presentation/clients_screen.dart  Client directory with empty and error states
+    presentation/client_bookings_screen.dart  One client's summary + bookings
+    presentation/widgets/client_summary_card.dart  Client contact and balance card
   features/calendar/
     presentation/calendar_screen.dart  Monthly event calendar + day event list
   features/balance_due/

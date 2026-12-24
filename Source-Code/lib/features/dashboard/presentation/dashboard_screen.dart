@@ -7,6 +7,7 @@ import '../data/booking_repository.dart';
 import '../data/sample_bookings.dart';
 import '../domain/booking.dart';
 import '../../bookings/presentation/booking_form_screen.dart';
+import '../../monthly_summary/presentation/monthly_summary_screen.dart';
 import '../domain/dashboard_summary.dart';
 import 'widgets/clear_bookings_menu.dart';
 import 'widgets/empty_state.dart';
@@ -21,6 +22,8 @@ class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, required this.repository});
 
   final BookingRepository repository;
+
+  static const monthlySummaryButtonKey = Key('dashboard-monthly-summary');
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -87,6 +90,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
     if (!mounted || saved != true) return;
     await _reload();
+  }
+
+  Future<void> _openMonthlySummary() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => MonthlySummaryScreen(repository: widget.repository),
+      ),
+    );
   }
 
   Future<void> _confirmClearBookings() async {
@@ -176,23 +187,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
               'Once you add your first booking, your totals, advances '
               'received, outstanding balances and upcoming events will '
               'appear here.',
-          action: FilledButton.icon(
-            onPressed: () => _replaceBookings(sampleBookings()),
-            icon: const Icon(Icons.auto_awesome_rounded),
-            label: const Text('Load sample data'),
+          action: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FilledButton.icon(
+                onPressed: () => _replaceBookings(sampleBookings()),
+                icon: const Icon(Icons.auto_awesome_rounded),
+                label: const Text('Load sample data'),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: DashboardScreen.monthlySummaryButtonKey,
+                onPressed: _openMonthlySummary,
+                icon: const Icon(Icons.bar_chart_rounded),
+                label: const Text('Monthly summary'),
+              ),
+            ],
           ),
         ),
       );
     }
 
-    return _DashboardContent(summary: summary);
+    return _DashboardContent(
+      summary: summary,
+      onOpenMonthlySummary: _openMonthlySummary,
+    );
   }
 }
 
 class _DashboardContent extends StatelessWidget {
-  const _DashboardContent({required this.summary});
+  const _DashboardContent({
+    required this.summary,
+    required this.onOpenMonthlySummary,
+  });
 
   final DashboardSummary summary;
+  final VoidCallback onOpenMonthlySummary;
 
   @override
   Widget build(BuildContext context) {
@@ -225,6 +255,26 @@ class _DashboardContent extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               SummaryGrid(summary: summary),
+              const SizedBox(height: 16),
+              FilledButton.tonal(
+                key: DashboardScreen.monthlySummaryButtonKey,
+                onPressed: onOpenMonthlySummary,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 56),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.bar_chart_rounded, size: 22),
+                    SizedBox(width: 12),
+                    Expanded(child: Text('Monthly summary')),
+                    Icon(Icons.chevron_right_rounded, size: 22),
+                  ],
+                ),
+              ),
               const SizedBox(height: 28),
               UpcomingEventsSection(events: summary.upcomingEvents),
             ],

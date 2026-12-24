@@ -132,7 +132,13 @@ void main() {
       expect(find.text('TechNova Annual Summit'), findsOneWidget);
       expect(find.text('TechNova Solutions'), findsOneWidget);
       expect(find.text('₹4,00,000'), findsOneWidget);
-      expect(find.text('Unpaid'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BookingCard),
+          matching: find.text('Unpaid'),
+        ),
+        findsOneWidget,
+      );
 
       // Upcoming events come first (soonest first), then past events.
       final cardIds = tester
