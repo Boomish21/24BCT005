@@ -3,6 +3,35 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+/// Category describing the type of event for a booking.
+enum EventCategory {
+  wedding('Wedding'),
+  birthday('Birthday'),
+  corporate('Corporate'),
+  festival('Festival'),
+  other('Other');
+
+  const EventCategory(this.label);
+
+  /// Human-readable label shown in forms, cards and details.
+  final String label;
+
+  /// Restores a category from its stored JSON value, falling back to
+  /// [EventCategory.other] for older bookings or unknown values.
+  static EventCategory fromJson(Object? value) {
+    if (value is String) {
+      final normalized = value.trim().toLowerCase();
+      for (final category in EventCategory.values) {
+        if (category.name == normalized ||
+            category.label.toLowerCase() == normalized) {
+          return category;
+        }
+      }
+    }
+    return EventCategory.other;
+  }
+}
+
 /// Payment state of a booking, derived from how much of the total amount has
 /// been collected as an advance.
 enum PaymentStatus {
@@ -64,6 +93,8 @@ class Booking {
     this.phoneNumber = '',
     DateTime? balanceDueDate,
     this.payments = const [],
+    this.notes = '',
+    this.category = EventCategory.other,
   }) : _balanceDueDate = balanceDueDate,
        assert(totalAmount >= 0, 'totalAmount cannot be negative'),
        assert(advanceAmount >= 0, 'advanceAmount cannot be negative'),
@@ -93,6 +124,14 @@ class Booking {
 
   /// Payments recorded against this booking, in the order they were added.
   final List<BookingPayment> payments;
+
+  /// Optional notes about the booking, such as setup requirements or
+  /// preferences. Older bookings without stored notes use an empty string.
+  final String notes;
+
+  /// Type of event for this booking. Older bookings without a stored category
+  /// default to [EventCategory.other].
+  final EventCategory category;
 
   /// Amount still owed by the customer, in whole rupees.
   int get outstandingAmount => math.max(0, totalAmount - advanceAmount);
@@ -130,6 +169,8 @@ class Booking {
       advanceAmount: advanceAmount + payment.amount,
       balanceDueDate: _balanceDueDate,
       payments: List.unmodifiable([...payments, payment]),
+      notes: notes,
+      category: category,
     );
   }
 
@@ -144,6 +185,8 @@ class Booking {
     required DateTime eventDate,
     required int totalAmount,
     required DateTime balanceDueDate,
+    String? notes,
+    EventCategory? category,
   }) {
     if (totalAmount < advanceAmount) {
       throw ArgumentError.value(
@@ -162,6 +205,8 @@ class Booking {
       advanceAmount: advanceAmount,
       balanceDueDate: balanceDueDate,
       payments: payments,
+      notes: notes ?? this.notes,
+      category: category ?? this.category,
     );
   }
 
@@ -177,6 +222,8 @@ class Booking {
     if (_balanceDueDate != null)
       'balanceDueDate': _balanceDueDate.toIso8601String(),
     'payments': payments.map((payment) => payment.toJson()).toList(),
+    'notes': notes,
+    'category': category.name,
   };
 
   /// Restores a booking previously encoded with [toJson].
@@ -195,6 +242,8 @@ class Booking {
       payments: (json['payments'] as List<dynamic>? ?? const <dynamic>[])
           .map((item) => BookingPayment.fromJson(item as Map<String, dynamic>))
           .toList(growable: false),
+      notes: json['notes'] as String? ?? '',
+      category: EventCategory.fromJson(json['category']),
     );
   }
 }

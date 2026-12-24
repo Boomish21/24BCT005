@@ -4,6 +4,7 @@ import '../../../../core/formatters/formatters.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/info_tag.dart';
+import '../../../bookings/presentation/widgets/event_category_tag.dart';
 import '../../domain/booking.dart';
 
 /// Card describing one upcoming event and what is still owed for it.
@@ -53,6 +54,7 @@ class UpcomingEventCard extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
+                    EventCategoryTag(category: booking.category),
                     InfoTag(
                       icon: Icons.event_rounded,
                       label: formatEventDate(booking.eventDate),

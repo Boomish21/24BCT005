@@ -6,11 +6,14 @@ import '../../../core/widgets/notifyloop_app_bar.dart';
 import '../data/booking_repository.dart';
 import '../data/sample_bookings.dart';
 import '../domain/booking.dart';
+import '../../balance_due/presentation/balance_due_screen.dart';
 import '../../bookings/presentation/booking_form_screen.dart';
+import '../../calendar/presentation/calendar_screen.dart';
 import '../../monthly_summary/presentation/monthly_summary_screen.dart';
 import '../domain/dashboard_summary.dart';
 import 'widgets/clear_bookings_menu.dart';
 import 'widgets/empty_state.dart';
+import 'widgets/quick_actions_section.dart';
 import 'widgets/summary_grid.dart';
 import 'widgets/upcoming_events_section.dart';
 
@@ -19,11 +22,24 @@ import 'widgets/upcoming_events_section.dart';
 /// Shows total bookings, advances received, outstanding balances and upcoming
 /// events, with dedicated empty states when there is nothing to show.
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key, required this.repository});
+  const DashboardScreen({
+    super.key,
+    required this.repository,
+    this.onOpenCalendar,
+    this.onOpenBalanceDue,
+    this.onOpenSettings,
+  });
 
   final BookingRepository repository;
+  final VoidCallback? onOpenCalendar;
+  final VoidCallback? onOpenBalanceDue;
+  final VoidCallback? onOpenSettings;
 
   static const monthlySummaryButtonKey = Key('dashboard-monthly-summary');
+  static const settingsButtonKey = Key('dashboard-settings');
+  static const quickActionNewBookingKey = Key('quick-action-new-booking');
+  static const quickActionCalendarKey = Key('quick-action-calendar');
+  static const quickActionBalanceDueKey = Key('quick-action-balance-due');
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -100,6 +116,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Future<void> _openCalendar() async {
+    final callback = widget.onOpenCalendar;
+    if (callback != null) {
+      callback();
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => CalendarScreen(repository: widget.repository),
+      ),
+    );
+  }
+
+  Future<void> _openBalanceDue() async {
+    final callback = widget.onOpenBalanceDue;
+    if (callback != null) {
+      callback();
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => BalanceDueScreen(repository: widget.repository),
+      ),
+    );
+  }
+
   Future<void> _confirmClearBookings() async {
     final colors = context.colors;
     final shouldClear = await showDialog<bool>(
@@ -139,6 +181,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Scaffold(
       appBar: NotifyloopAppBar(
         actions: [
+          if (widget.onOpenSettings != null)
+            IconButton(
+              key: DashboardScreen.settingsButtonKey,
+              tooltip: 'Settings',
+              onPressed: widget.onOpenSettings,
+              icon: const Icon(Icons.settings_outlined),
+            ),
           if (canClear)
             ClearBookingsMenu(onClearBookings: _confirmClearBookings),
         ],
@@ -210,6 +259,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     return _DashboardContent(
       summary: summary,
+      onNewBooking: _openBookingForm,
+      onOpenCalendar: _openCalendar,
+      onOpenBalanceDue: _openBalanceDue,
       onOpenMonthlySummary: _openMonthlySummary,
     );
   }
@@ -218,10 +270,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
 class _DashboardContent extends StatelessWidget {
   const _DashboardContent({
     required this.summary,
+    required this.onNewBooking,
+    required this.onOpenCalendar,
+    required this.onOpenBalanceDue,
     required this.onOpenMonthlySummary,
   });
 
   final DashboardSummary summary;
+  final VoidCallback onNewBooking;
+  final VoidCallback onOpenCalendar;
+  final VoidCallback onOpenBalanceDue;
   final VoidCallback onOpenMonthlySummary;
 
   @override
@@ -255,6 +313,15 @@ class _DashboardContent extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               SummaryGrid(summary: summary),
+              const SizedBox(height: 24),
+              QuickActionsSection(
+                onNewBooking: onNewBooking,
+                onOpenCalendar: onOpenCalendar,
+                onOpenBalanceDue: onOpenBalanceDue,
+                newBookingKey: DashboardScreen.quickActionNewBookingKey,
+                calendarKey: DashboardScreen.quickActionCalendarKey,
+                balanceDueKey: DashboardScreen.quickActionBalanceDueKey,
+              ),
               const SizedBox(height: 16),
               FilledButton.tonal(
                 key: DashboardScreen.monthlySummaryButtonKey,

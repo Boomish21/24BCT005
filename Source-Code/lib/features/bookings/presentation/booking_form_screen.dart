@@ -9,6 +9,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/notifyloop_app_bar.dart';
 import '../../dashboard/data/booking_repository.dart';
 import '../../dashboard/domain/booking.dart';
+import 'widgets/event_category_tag.dart';
 
 /// Form for adding a new booking to the shared repository.
 class BookingFormScreen extends StatefulWidget {
@@ -19,10 +20,12 @@ class BookingFormScreen extends StatefulWidget {
   static const clientNameFieldKey = Key('new-booking-client-name');
   static const phoneFieldKey = Key('new-booking-phone');
   static const eventNameFieldKey = Key('new-booking-event-name');
+  static const categoryFieldKey = Key('new-booking-category');
   static const eventDateFieldKey = Key('new-booking-event-date');
   static const totalAmountFieldKey = Key('new-booking-total-amount');
   static const advancePaidFieldKey = Key('new-booking-advance-paid');
   static const balanceDueDateFieldKey = Key('new-booking-balance-due-date');
+  static const notesFieldKey = Key('new-booking-notes');
   static const saveButtonKey = Key('new-booking-save');
 
   @override
@@ -38,9 +41,11 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
   final _totalAmountController = TextEditingController();
   final _advancePaidController = TextEditingController();
   final _balanceDueDateController = TextEditingController();
+  final _notesController = TextEditingController();
 
   DateTime? _eventDate;
   DateTime? _balanceDueDate;
+  EventCategory _category = EventCategory.other;
   bool _isSaving = false;
   bool _hasAttemptedSubmit = false;
 
@@ -53,6 +58,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
     _totalAmountController.dispose();
     _advancePaidController.dispose();
     _balanceDueDateController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
@@ -151,6 +157,8 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
         totalAmount: totalAmount,
         advanceAmount: advanceAmount,
         balanceDueDate: balanceDueDate,
+        notes: _notesController.text.trim(),
+        category: _category,
       );
       await widget.repository.replaceAll([...existing, booking]);
       if (!mounted) return;
@@ -270,6 +278,31 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                             },
                           ),
                           const SizedBox(height: 16),
+                          DropdownButtonFormField<EventCategory>(
+                            key: BookingFormScreen.categoryFieldKey,
+                            initialValue: _category,
+                            isExpanded: true,
+                            decoration: _decoration(
+                              context,
+                              label: 'Event category',
+                              hint: 'Select a category',
+                              icon: eventCategoryIcon(_category),
+                            ),
+                            items: [
+                              for (final category in EventCategory.values)
+                                DropdownMenuItem(
+                                  value: category,
+                                  child: Text(category.label),
+                                ),
+                            ],
+                            onChanged: _isSaving
+                                ? null
+                                : (value) {
+                                    if (value == null) return;
+                                    setState(() => _category = value);
+                                  },
+                          ),
+                          const SizedBox(height: 16),
                           TextFormField(
                             key: BookingFormScreen.eventDateFieldKey,
                             controller: _eventDateController,
@@ -372,6 +405,22 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
                                 ? 'Select the balance due date'
                                 : null,
                           ),
+                          const SizedBox(height: 16),
+                          TextFormField(
+                            key: BookingFormScreen.notesFieldKey,
+                            controller: _notesController,
+                            keyboardType: TextInputType.multiline,
+                            textCapitalization: TextCapitalization.sentences,
+                            minLines: 2,
+                            maxLines: 4,
+                            decoration: _decoration(
+                              context,
+                              label: 'Notes (optional)',
+                              hint: 'e.g. Setup time, preferences or reminders',
+                              icon: Icons.sticky_note_2_outlined,
+                              alignLabelWithHint: true,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -408,6 +457,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
     required IconData icon,
     Widget? suffixIcon,
     String? prefixText,
+    bool alignLabelWithHint = false,
   }) {
     final colors = context.colors;
     final palette = context.palette;
@@ -419,6 +469,7 @@ class _BookingFormScreenState extends State<BookingFormScreen> {
     return InputDecoration(
       labelText: label,
       hintText: hint,
+      alignLabelWithHint: alignLabelWithHint,
       prefixIcon: Icon(icon, size: 20),
       prefixText: prefixText,
       suffixIcon: suffixIcon,

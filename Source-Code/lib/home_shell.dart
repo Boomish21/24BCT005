@@ -7,13 +7,23 @@ import 'features/calendar/presentation/calendar_screen.dart';
 import 'features/clients/presentation/clients_screen.dart';
 import 'features/dashboard/data/booking_repository.dart';
 import 'features/dashboard/presentation/dashboard_screen.dart';
+import 'features/settings/application/theme_controller.dart';
+import 'features/settings/data/booking_export_service.dart';
+import 'features/settings/presentation/settings_screen.dart';
 
 /// Top-level shell that switches between Dashboard, Bookings, Clients,
 /// Calendar and the balance due tracker.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.repository});
+  const HomeShell({
+    super.key,
+    required this.repository,
+    this.themeController,
+    this.exportService,
+  });
 
   final BookingRepository repository;
+  final ThemeController? themeController;
+  final BookingExportService? exportService;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -27,13 +37,32 @@ class _HomeShellState extends State<HomeShell> {
     setState(() => _selectedIndex = index);
   }
 
+  void _openSettings() {
+    final controller = widget.themeController;
+    if (controller == null) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => SettingsScreen(
+          themeController: controller,
+          bookingRepository: widget.repository,
+          exportService: widget.exportService,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       // Only the active tab is built, so each visit reads the latest bookings
       // from the shared repository.
       body: switch (_selectedIndex) {
-        0 => DashboardScreen(repository: widget.repository),
+        0 => DashboardScreen(
+          repository: widget.repository,
+          onOpenCalendar: () => _selectTab(3),
+          onOpenBalanceDue: () => _selectTab(4),
+          onOpenSettings: widget.themeController == null ? null : _openSettings,
+        ),
         1 => BookingsScreen(repository: widget.repository),
         2 => ClientsScreen(repository: widget.repository),
         3 => CalendarScreen(repository: widget.repository),

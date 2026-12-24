@@ -9,6 +9,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/notifyloop_app_bar.dart';
 import '../../dashboard/data/booking_repository.dart';
 import '../../dashboard/domain/booking.dart';
+import 'widgets/event_category_tag.dart';
 
 /// Form for editing an existing booking's details.
 ///
@@ -27,9 +28,11 @@ class EditBookingScreen extends StatefulWidget {
   static const clientNameFieldKey = Key('edit-booking-client-name');
   static const phoneFieldKey = Key('edit-booking-phone');
   static const eventNameFieldKey = Key('edit-booking-event-name');
+  static const categoryFieldKey = Key('edit-booking-category');
   static const eventDateFieldKey = Key('edit-booking-event-date');
   static const totalAmountFieldKey = Key('edit-booking-total-amount');
   static const balanceDueDateFieldKey = Key('edit-booking-balance-due-date');
+  static const notesFieldKey = Key('edit-booking-notes');
   static const saveButtonKey = Key('edit-booking-save');
 
   @override
@@ -44,9 +47,11 @@ class _EditBookingScreenState extends State<EditBookingScreen> {
   final _eventDateController = TextEditingController();
   final _totalAmountController = TextEditingController();
   final _balanceDueDateController = TextEditingController();
+  final _notesController = TextEditingController();
 
   late DateTime _eventDate;
   late DateTime _balanceDueDate;
+  late EventCategory _category;
   bool _isSaving = false;
   bool _hasAttemptedSubmit = false;
 
@@ -62,6 +67,8 @@ class _EditBookingScreenState extends State<EditBookingScreen> {
     _totalAmountController.text = '${booking.totalAmount}';
     _balanceDueDate = booking.balanceDueDate;
     _balanceDueDateController.text = formatEventDate(_balanceDueDate);
+    _category = booking.category;
+    _notesController.text = booking.notes;
   }
 
   @override
@@ -72,6 +79,7 @@ class _EditBookingScreenState extends State<EditBookingScreen> {
     _eventDateController.dispose();
     _totalAmountController.dispose();
     _balanceDueDateController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
@@ -151,6 +159,8 @@ class _EditBookingScreenState extends State<EditBookingScreen> {
         eventDate: _eventDate,
         totalAmount: totalAmount,
         balanceDueDate: _balanceDueDate,
+        notes: _notesController.text.trim(),
+        category: _category,
       );
       await widget.repository.replaceAll([
         for (final booking in existing)
@@ -274,6 +284,31 @@ class _EditBookingScreenState extends State<EditBookingScreen> {
                             },
                           ),
                           const SizedBox(height: 16),
+                          DropdownButtonFormField<EventCategory>(
+                            key: EditBookingScreen.categoryFieldKey,
+                            initialValue: _category,
+                            isExpanded: true,
+                            decoration: _decoration(
+                              context,
+                              label: 'Event category',
+                              hint: 'Select a category',
+                              icon: eventCategoryIcon(_category),
+                            ),
+                            items: [
+                              for (final category in EventCategory.values)
+                                DropdownMenuItem(
+                                  value: category,
+                                  child: Text(category.label),
+                                ),
+                            ],
+                            onChanged: _isSaving
+                                ? null
+                                : (value) {
+                                    if (value == null) return;
+                                    setState(() => _category = value);
+                                  },
+                          ),
+                          const SizedBox(height: 16),
                           TextFormField(
                             key: EditBookingScreen.eventDateFieldKey,
                             controller: _eventDateController,
@@ -338,6 +373,22 @@ class _EditBookingScreenState extends State<EditBookingScreen> {
                               suffixIcon: const Icon(Icons.expand_more_rounded),
                             ),
                           ),
+                          const SizedBox(height: 16),
+                          TextFormField(
+                            key: EditBookingScreen.notesFieldKey,
+                            controller: _notesController,
+                            keyboardType: TextInputType.multiline,
+                            textCapitalization: TextCapitalization.sentences,
+                            minLines: 2,
+                            maxLines: 4,
+                            decoration: _decoration(
+                              context,
+                              label: 'Notes (optional)',
+                              hint: 'e.g. Setup time, preferences or reminders',
+                              icon: Icons.sticky_note_2_outlined,
+                              alignLabelWithHint: true,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -374,6 +425,7 @@ class _EditBookingScreenState extends State<EditBookingScreen> {
     required IconData icon,
     Widget? suffixIcon,
     String? prefixText,
+    bool alignLabelWithHint = false,
   }) {
     final colors = context.colors;
     final palette = context.palette;
@@ -385,6 +437,7 @@ class _EditBookingScreenState extends State<EditBookingScreen> {
     return InputDecoration(
       labelText: label,
       hintText: hint,
+      alignLabelWithHint: alignLabelWithHint,
       prefixIcon: Icon(icon, size: 20),
       prefixText: prefixText,
       suffixIcon: suffixIcon,

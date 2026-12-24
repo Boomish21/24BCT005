@@ -5,6 +5,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/info_tag.dart';
 import '../../../dashboard/domain/booking.dart';
+import 'event_category_tag.dart';
 import 'payment_status_tag.dart';
 
 /// Card for one booking in the Bookings list.
@@ -66,6 +67,7 @@ class BookingCard extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
+              EventCategoryTag(category: booking.category),
               InfoTag(
                 icon: Icons.event_rounded,
                 label: formatEventDate(booking.eventDate),

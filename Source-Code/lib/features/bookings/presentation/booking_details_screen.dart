@@ -10,6 +10,7 @@ import '../../dashboard/domain/booking.dart';
 import '../../dashboard/presentation/widgets/empty_state.dart';
 import 'edit_booking_screen.dart';
 import 'record_payment_screen.dart';
+import 'widgets/event_category_tag.dart';
 import 'widgets/payment_status_tag.dart';
 
 /// Details for one booking, including amounts and recorded payment history.
@@ -25,6 +26,8 @@ class BookingDetailsScreen extends StatefulWidget {
 
   static const editButtonKey = Key('edit-booking-button');
   static const deleteButtonKey = Key('delete-booking-button');
+  static const categoryKey = Key('booking-details-category');
+  static const notesKey = Key('booking-details-notes');
 
   @override
   State<BookingDetailsScreen> createState() => _BookingDetailsScreenState();
@@ -304,6 +307,17 @@ class _BookingDetailsContent extends StatelessWidget {
                         PaymentStatusTag(status: booking.paymentStatus),
                       ],
                     ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        EventCategoryTag(
+                          key: BookingDetailsScreen.categoryKey,
+                          category: booking.category,
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 14),
                     _DetailRow(
                       icon: Icons.person_outline_rounded,
@@ -327,6 +341,45 @@ class _BookingDetailsContent extends StatelessWidget {
                       label:
                           'Balance due ${formatEventDate(booking.balanceDueDate)}',
                     ),
+                    if (booking.notes.trim().isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      Divider(height: 1, color: colors.outlineVariant),
+                      const SizedBox(height: 14),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.sticky_note_2_outlined,
+                            size: 18,
+                            color: colors.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Notes',
+                                  style: textStyles.labelMedium?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  booking.notes.trim(),
+                                  key: BookingDetailsScreen.notesKey,
+                                  style: textStyles.bodyMedium?.copyWith(
+                                    color: colors.onSurface,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
