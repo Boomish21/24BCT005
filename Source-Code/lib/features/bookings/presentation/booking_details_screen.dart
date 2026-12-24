@@ -9,6 +9,7 @@ import '../../../core/widgets/notifyloop_app_bar.dart';
 import '../../dashboard/data/booking_repository.dart';
 import '../../dashboard/domain/booking.dart';
 import '../../dashboard/presentation/widgets/empty_state.dart';
+import '../data/phone_dialer_service.dart';
 import '../domain/payment_receipt.dart';
 import 'booking_form_screen.dart';
 import 'edit_booking_screen.dart';
@@ -22,14 +23,17 @@ class BookingDetailsScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.bookingId,
+    this.dialerLauncher = defaultPhoneDialerLauncher,
   });
 
   final BookingRepository repository;
   final String bookingId;
+  final PhoneDialerLauncher dialerLauncher;
 
   static const editButtonKey = Key('edit-booking-button');
   static const duplicateButtonKey = Key('duplicate-booking-button');
   static const deleteButtonKey = Key('delete-booking-button');
+  static const callClientButtonKey = Key('call-client-button');
   static const categoryKey = Key('booking-details-category');
   static const notesKey = Key('booking-details-notes');
 
@@ -118,6 +122,16 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
     if (!mounted || saved != true) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Booking duplicated.')),
+    );
+  }
+
+  Future<void> _callClient(Booking booking) async {
+    final phone = booking.phoneNumber.trim();
+    if (phone.isEmpty) return;
+    final launched = await widget.dialerLauncher(buildDialUri(phone));
+    if (!mounted || launched) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Couldn't open the phone dialer.")),
     );
   }
 
@@ -225,6 +239,7 @@ class _BookingDetailsScreenState extends State<BookingDetailsScreen> {
       booking: booking,
       onEdit: _isDeleting ? null : () => _editBooking(booking),
       onDuplicate: _isDeleting ? null : () => _duplicateBooking(booking),
+      onCallClient: _isDeleting ? null : () => _callClient(booking),
       onDelete: _isDeleting ? null : () => _deleteBooking(booking),
     );
   }
@@ -235,12 +250,14 @@ class _BookingDetailsContent extends StatelessWidget {
     required this.booking,
     required this.onEdit,
     required this.onDuplicate,
+    required this.onCallClient,
     required this.onDelete,
   });
 
   final Booking booking;
   final VoidCallback? onEdit;
   final VoidCallback? onDuplicate;
+  final VoidCallback? onCallClient;
   final VoidCallback? onDelete;
 
   @override
@@ -360,6 +377,16 @@ class _BookingDetailsContent extends StatelessWidget {
                       _DetailRow(
                         icon: Icons.phone_outlined,
                         label: booking.phoneNumber,
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          key: BookingDetailsScreen.callClientButtonKey,
+                          onPressed: onCallClient,
+                          icon: const Icon(Icons.call_outlined, size: 18),
+                          label: const Text('Call Client'),
+                        ),
                       ),
                     ],
                     const SizedBox(height: 8),

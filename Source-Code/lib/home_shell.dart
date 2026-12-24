@@ -8,6 +8,7 @@ import 'features/clients/presentation/clients_screen.dart';
 import 'features/dashboard/data/booking_repository.dart';
 import 'features/dashboard/presentation/dashboard_screen.dart';
 import 'features/settings/application/theme_controller.dart';
+import 'features/settings/data/booking_backup_service.dart';
 import 'features/settings/data/booking_export_service.dart';
 import 'features/settings/presentation/settings_screen.dart';
 
@@ -19,11 +20,13 @@ class HomeShell extends StatefulWidget {
     required this.repository,
     this.themeController,
     this.exportService,
+    this.backupService,
   });
 
   final BookingRepository repository;
   final ThemeController? themeController;
   final BookingExportService? exportService;
+  final BookingBackupService? backupService;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -46,6 +49,7 @@ class _HomeShellState extends State<HomeShell> {
           themeController: controller,
           bookingRepository: widget.repository,
           exportService: widget.exportService,
+          backupService: widget.backupService,
         ),
       ),
     );

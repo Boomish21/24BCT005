@@ -5,27 +5,33 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/notifyloop_app_bar.dart';
 import '../../dashboard/data/booking_repository.dart';
 import '../application/theme_controller.dart';
+import '../data/booking_backup_service.dart';
 import '../data/booking_export_service.dart';
+import '../domain/booking_backup.dart';
 import '../domain/booking_csv_exporter.dart';
 
-/// App settings screen, including Appearance theme selection and booking CSV
-/// export.
+/// App settings screen, including Appearance theme selection, CSV export, and
+/// local JSON backup and restore.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
     required this.themeController,
     this.bookingRepository,
     this.exportService,
+    this.backupService,
   });
 
   final ThemeController themeController;
   final BookingRepository? bookingRepository;
   final BookingExportService? exportService;
+  final BookingBackupService? backupService;
 
   static const systemOptionKey = Key('settings-theme-system');
   static const lightOptionKey = Key('settings-theme-light');
   static const darkOptionKey = Key('settings-theme-dark');
   static const exportBookingsButtonKey = Key('settings-export-bookings');
+  static const backupBookingsButtonKey = Key('settings-backup-bookings');
+  static const restoreBackupButtonKey = Key('settings-restore-backup');
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -33,10 +39,14 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _isExporting = false;
+  bool _isBackingUp = false;
+  bool _isRestoring = false;
+
+  bool get _isBusy => _isExporting || _isBackingUp || _isRestoring;
 
   Future<void> _exportBookings() async {
     final repository = widget.bookingRepository;
-    if (repository == null || _isExporting) return;
+    if (repository == null || _isBusy) return;
 
     setState(() => _isExporting = true);
     try {
@@ -63,6 +73,93 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } finally {
       if (mounted) {
         setState(() => _isExporting = false);
+      }
+    }
+  }
+
+  Future<void> _backupBookings() async {
+    final repository = widget.bookingRepository;
+    if (repository == null || _isBusy) return;
+
+    setState(() => _isBackingUp = true);
+    try {
+      final bookings = await repository.fetchBookings();
+      if (!mounted) return;
+      final jsonContent = buildBookingsBackupJson(bookings);
+      final fileName = bookingsBackupFileName();
+      final service = widget.backupService ?? const LocalBookingBackupService();
+      await service.exportBackup(fileName: fileName, jsonContent: jsonContent);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Couldn't create backup. Please try again."),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isBackingUp = false);
+      }
+    }
+  }
+
+  Future<void> _restoreBackup() async {
+    final repository = widget.bookingRepository;
+    if (repository == null || _isBusy) return;
+
+    try {
+      final service = widget.backupService ?? const LocalBookingBackupService();
+      final raw = await service.pickBackupJson();
+      if (!mounted || raw == null) return;
+
+      final restored = parseBookingsBackupJson(raw);
+      final countLabel = restored.length == 1
+          ? '1 booking'
+          : '${restored.length} bookings';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.restore_rounded),
+          title: const Text('Replace existing bookings?'),
+          content: Text(
+            'This will replace your current bookings with $countLabel from '
+            'the backup file. This action cannot be undone.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Restore'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+
+      setState(() => _isRestoring = true);
+      await repository.replaceAll(restored);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Restored $countLabel.')));
+    } on FormatException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Couldn't restore backup. Please try again."),
+        ),
+      );
+    } finally {
+      if (mounted && _isRestoring) {
+        setState(() => _isRestoring = false);
       }
     }
   }
@@ -187,7 +284,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           const SizedBox(height: 14),
                           FilledButton.tonalIcon(
                             key: SettingsScreen.exportBookingsButtonKey,
-                            onPressed: _isExporting ? null : _exportBookings,
+                            onPressed: _isBusy ? null : _exportBookings,
                             icon: _isExporting
                                 ? const SizedBox(
                                     width: 18,
@@ -201,6 +298,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               _isExporting
                                   ? 'Exporting...'
                                   : 'Export Bookings',
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            key: SettingsScreen.backupBookingsButtonKey,
+                            onPressed: _isBusy ? null : _backupBookings,
+                            icon: _isBackingUp
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.save_alt_rounded),
+                            label: Text(
+                              _isBackingUp
+                                  ? 'Creating backup...'
+                                  : 'Backup Bookings',
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            key: SettingsScreen.restoreBackupButtonKey,
+                            onPressed: _isBusy ? null : _restoreBackup,
+                            icon: _isRestoring
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.restore_rounded),
+                            label: Text(
+                              _isRestoring ? 'Restoring...' : 'Restore Backup',
                             ),
                           ),
                         ],
